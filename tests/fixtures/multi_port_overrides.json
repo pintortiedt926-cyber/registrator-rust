@@ -1,0 +1,44 @@
+{
+  "Id": "2222222222222222222222222222222222222222222222222222222222222222",
+  "Name": "/nginx.0",
+  "State": {
+    "Running": true,
+    "ExitCode": 0
+  },
+  "Config": {
+    "Hostname": "nginx-host-02",
+    "Image": "example/nginx:1.25",
+    "Env": [
+      "SERVICE_443_NAME=https",
+      "SERVICE_443_ID=https.12345",
+      "SERVICE_443_SNI=enabled",
+      "SERVICE_80_NAME=env-http",
+      "SERVICE_NAME=global-web",
+      "SERVICE_TAGS=www,edge",
+      "SERVICE_8080_IGNORE=false"
+    ],
+    "Labels": {
+      "SERVICE_80_NAME": "http",
+      "SERVICE_NAME": "label-global-web",
+      "SERVICE_443_TIER": "frontend"
+    },
+    "ExposedPorts": {
+      "80/tcp": {},
+      "443/tcp": {},
+      "8080/tcp": {},
+      "9090/tcp": {}
+    }
+  },
+  "HostConfig": {
+    "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+    "IPAddress": "172.17.0.3",
+    "Ports": {
+      "80/tcp": [{ "HostIp": "192.0.2.10", "HostPort": "8000" }],
+      "443/tcp": [{ "HostIp": "192.0.2.10", "HostPort": "4443" }],
+      "8080/tcp": [{ "HostIp": "192.0.2.10", "HostPort": "18080" }],
+      "9090/tcp": null
+    }
+  }
+}

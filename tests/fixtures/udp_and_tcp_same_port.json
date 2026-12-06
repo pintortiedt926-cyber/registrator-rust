@@ -1,0 +1,25 @@
+{
+  "Id": "3333333333333333333333333333333333333333333333333333333333333333",
+  "Name": "/dns-node",
+  "State": { "Running": true, "ExitCode": 0 },
+  "Config": {
+    "Hostname": "dns-01",
+    "Image": "example/coredns:latest",
+    "Env": ["SERVICE_TAGS=dns,internal"],
+    "Labels": {},
+    "ExposedPorts": {
+      "53/tcp": {},
+      "53/udp": {}
+    }
+  },
+  "HostConfig": {
+    "NetworkMode": "default"
+  },
+  "NetworkSettings": {
+    "IPAddress": "172.17.0.4",
+    "Ports": {
+      "53/tcp": [{ "HostIp": "192.0.2.20", "HostPort": "10053" }],
+      "53/udp": [{ "HostIp": "192.0.2.20", "HostPort": "10053" }]
+    }
+  }
+}

@@ -1,0 +1,43 @@
+[package]
+name = "registrator-rust-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+tokio = { version = "1", features = ["rt"] }
+
+[dependencies.registrator-rust]
+path = ".."
+
+[[bin]]
+name = "fuzz_metadata"
+path = "fuzz_targets/fuzz_metadata.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_template"
+path = "fuzz_targets/fuzz_template.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_uri"
+path = "fuzz_targets/fuzz_uri.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_inspect"
+path = "fuzz_targets/fuzz_inspect.rs"
+test = false
+doc = false
+bench = false

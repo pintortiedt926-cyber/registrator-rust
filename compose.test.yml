@@ -1,0 +1,58 @@
+# Isolated E2E test stack for registrator-rust.
+# Run ONLY on isolated test networks, never against production infrastructure.
+#
+# Usage:
+#   docker compose -f compose.test.yml up -d
+#   REGISTRATOR_E2E=1 cargo test --test e2e_docker --locked -- --nocapture
+#   docker compose -f compose.test.yml down -v
+
+services:
+  consul:
+    image: hashicorp/consul:1.19
+    command: ["agent", "-dev", "-client=0.0.0.0", "-log-level=warn"]
+    ports:
+      - "127.0.0.1:18500:8500"
+    networks:
+      - registrator-test-net
+
+  # Legacy etcd v2 HTTP API enabled solely for isolated legacy backend verification.
+  etcd-v2:
+    image: quay.io/coreos/etcd:v3.3.25
+    command:
+      - /usr/local/bin/etcd
+      - --name=test-etcd
+      - --enable-v2=true
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://127.0.0.1:12379,http://etcd-v2:2379
+    ports:
+      - "127.0.0.1:12379:2379"
+    networks:
+      - registrator-test-net
+
+  skydns2:
+    image: skynetservices/skydns:latest
+    profiles: ["legacy-dns"]
+    depends_on:
+      - etcd-v2
+    environment:
+      ETCD_MACHINES: http://etcd-v2:2379
+      SKYDNS_DOMAIN: cluster.local.
+      SKYDNS_ADDR: 0.0.0.0:53
+    ports:
+      - "127.0.0.1:10053:53/udp"
+      - "127.0.0.1:10053:53/tcp"
+    networks:
+      - registrator-test-net
+
+  zookeeper:
+    image: zookeeper:3.9
+    environment:
+      ZOO_4LW_COMMANDS_WHITELIST: ruok,stat
+    ports:
+      - "127.0.0.1:12181:2181"
+    networks:
+      - registrator-test-net
+
+networks:
+  registrator-test-net:
+    driver: bridge

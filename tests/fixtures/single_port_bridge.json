@@ -1,0 +1,64 @@
+{
+  "Id": "1111111111111111111111111111111111111111111111111111111111111111",
+  "Created": "2026-01-15T10:00:00.000000000Z",
+  "Path": "/entrypoint.sh",
+  "Args": ["redis-server"],
+  "Name": "/redis.0",
+  "Image": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "Driver": "overlay2",
+  "RestartCount": 0,
+  "State": {
+    "Status": "running",
+    "Running": true,
+    "Paused": false,
+    "Restarting": false,
+    "Pid": 1001,
+    "ExitCode": 0
+  },
+  "Config": {
+    "Hostname": "redis-host-01",
+    "Image": "registry.example.test:5000/org/redis:7.2-alpine",
+    "Env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin",
+      "SERVICE_NAME=db",
+      "SERVICE_TAGS=master,backups,role\\,primary",
+      "SERVICE_REGION=us2"
+    ],
+    "Labels": {
+      "com.example.env": "staging",
+      "com.example.ip": "198.51.100.42/24"
+    },
+    "ExposedPorts": {
+      "6379/tcp": {}
+    }
+  },
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "Privileged": false,
+    "RestartPolicy": {
+      "Name": "no",
+      "MaximumRetryCount": 0
+    }
+  },
+  "NetworkSettings": {
+    "Bridge": "docker0",
+    "Gateway": "172.17.0.1",
+    "IPAddress": "172.17.0.2",
+    "MacAddress": "02:42:ac:11:00:02",
+    "Ports": {
+      "6379/tcp": [
+        {
+          "HostIp": "0.0.0.0",
+          "HostPort": "10000"
+        }
+      ]
+    },
+    "Networks": {
+      "bridge": {
+        "IPAddress": "172.17.0.2",
+        "Gateway": "172.17.0.1",
+        "MacAddress": "02:42:ac:11:00:02"
+      }
+    }
+  }
+}

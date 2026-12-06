@@ -1,0 +1,72 @@
+# Example drop-in Docker Compose deployment replacing gliderlabs/registrator
+# with registrator-rust (separate image name, compatible /bin/registrator CLI).
+#
+# Security note:
+# Mounting /var/run/docker.sock directly grants high privilege even with `:ro`.
+# Where possible, place a restricted Docker socket proxy in front of the socket
+# allowing only read-only GET /containers and GET /events (shown below).
+
+services:
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:0.3
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run
+    environment:
+      CONTAINERS: 1
+      EVENTS: 1
+      INFO: 0
+      VERSION: 1
+      POST: 0
+      EXEC: 0
+      VOLUMES: 0
+      IMAGES: 0
+      NETWORKS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - internal-discovery
+
+  registrator:
+    # Separate community image name (never overwrite official gliderlabs/registrator without authorization).
+    image: ghcr.io/pintortiedt926-cyber/registrator-rust:v7.4.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - docker-proxy
+    environment:
+      DOCKER_HOST: tcp://docker-proxy:2375
+      # Pass Consul ACL token through environment/secret store, never commit real values:
+      # CONSUL_HTTP_TOKEN: "${CONSUL_HTTP_TOKEN}"
+    command:
+      - "-ip=192.0.2.10"
+      - "-hostname=node-01.example.test"
+      - "-retry-attempts=-1"
+      - "-retry-interval=2000"
+      - "-resync=60"
+      - "-cleanup"
+      - "-cleanup-dry-run"
+      - "consul://consul.example.test:8500"
+    networks:
+      - internal-discovery
+
+  # Direct legacy socket mount alternative (trusted host only; pass host docker group GID):
+  # registrator-direct:
+  #   image: ghcr.io/pintortiedt926-cyber/registrator-rust:v7.4.0
+  #   network_mode: host
+  #   user: "1000:999" # replace 999 with host docker socket GID
+  #   cap_drop: [ALL]
+  #   security_opt: [no-new-privileges:true]
+  #   volumes:
+  #     - /var/run/docker.sock:/tmp/docker.sock:ro
+  #   command: ["-ip", "192.0.2.10", "consul://127.0.0.1:8500"]
+
+networks:
+  internal-discovery:
+    driver: bridge
+    internal: true

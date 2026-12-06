@@ -1,0 +1,29 @@
+{
+  "Id": "5555555555555555555555555555555555555555555555555555555555555555",
+  "Name": "/worker-overlay",
+  "State": { "Running": true, "ExitCode": 0 },
+  "Config": {
+    "Hostname": "worker-01",
+    "Image": "example/worker:2.0",
+    "Env": [],
+    "Labels": {
+      "SERVICE_NAME": "worker"
+    },
+    "ExposedPorts": {
+      "7000/tcp": {}
+    }
+  },
+  "HostConfig": {
+    "NetworkMode": "app-overlay"
+  },
+  "NetworkSettings": {
+    "IPAddress": "",
+    "Ports": {
+      "7000/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "31000" }]
+    },
+    "Networks": {
+      "alpha-net": { "IPAddress": "10.20.0.5" },
+      "app-overlay": { "IPAddress": "10.30.0.12" }
+    }
+  }
+}

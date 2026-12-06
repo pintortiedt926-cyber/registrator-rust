@@ -1,0 +1,152 @@
+name: Release Artifacts
+
+# Produces reproducible path-remapped archives, CycloneDX 1.5 SBOM, third-party
+# licenses report, and SHA256SUMS.txt as workflow artifacts.
+# Does NOT publish to GitHub Releases or external registries automatically.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release version label (e.g. v7.4.0)"
+        required: true
+        default: "v7.4.0"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bin_name: registrator
+            apt_pkg: ""
+            linker: ""
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            bin_name: registrator
+            apt_pkg: musl-tools
+            linker: ""
+          - os: ubuntu-24.04
+            target: aarch64-unknown-linux-musl
+            bin_name: registrator
+            apt_pkg: "gcc-aarch64-linux-gnu libc6-dev-arm64-cross"
+            linker: aarch64-linux-gnu-gcc
+          - os: macos-15
+            target: aarch64-apple-darwin
+            bin_name: registrator
+            apt_pkg: ""
+            linker: ""
+          - os: macos-15
+            target: x86_64-apple-darwin
+            bin_name: registrator
+            apt_pkg: ""
+            linker: ""
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            bin_name: registrator.exe
+            apt_pkg: ""
+            linker: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install Linux cross/musl linker
+        if: matrix.apt_pkg != ''
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ matrix.apt_pkg }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+
+      - name: Build stripped binary (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: aarch64-linux-gnu-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.linker }}
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=${{ env.HOME }}/.cargo=/cargo --remap-path-prefix=${{ env.HOME }}/.rustup=/rustup"
+        run: |
+          cargo build --locked --release --target ${{ matrix.target }} --bin registrator
+          BIN="target/${{ matrix.target }}/release/${{ matrix.bin_name }}"
+          ls -l "$BIN"
+          file "$BIN"
+          if [ "$(uname -s)" = "Linux" ]; then
+            ldd "$BIN" 2>&1 || true
+          else
+            otool -L "$BIN"
+          fi
+
+      - name: Build stripped binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=${{ env.USERPROFILE }}/.cargo=/cargo --remap-path-prefix=${{ env.USERPROFILE }}/.rustup=/rustup"
+        run: |
+          cargo build --locked --release --target ${{ matrix.target }} --bin registrator
+          Get-Item "target\${{ matrix.target }}\release\${{ matrix.bin_name }}" | Select-Object Name, Length
+
+      - name: Package release archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          VERSION="${{ inputs.tag }}"
+          STAGE="registrator-rust-${VERSION}-${{ matrix.target }}"
+          mkdir -p "dist/${STAGE}"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "dist/${STAGE}/"
+          chmod 0755 "dist/${STAGE}/${{ matrix.bin_name }}"
+          cp LICENSE NOTICE README.md README.ru.md UPSTREAM.md "dist/${STAGE}/"
+          tar -C dist -czf "dist/${STAGE}.tar.gz" "${STAGE}"
+          rm -rf "dist/${STAGE}"
+          ls -lh "dist/${STAGE}.tar.gz"
+
+      - name: Package release archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.tag }}"
+          $stage = "registrator-rust-${version}-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path "dist\${stage}" | Out-Null
+          Copy-Item "target\${{ matrix.target }}\release\${{ matrix.bin_name }}" "dist\${stage}\"
+          Copy-Item LICENSE, NOTICE, README.md, README.ru.md, UPSTREAM.md "dist\${stage}\"
+          Compress-Archive -Path "dist\${stage}" -DestinationPath "dist\${stage}.zip" -Force
+          Remove-Item -Recurse -Force "dist\${stage}"
+          Get-Item "dist\${stage}.zip" | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+
+  checksums:
+    name: Generate SBOM, Licenses & SHA-256 Checksums
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate sanitized SBOM & third-party licenses
+        run: |
+          python3 scripts/generate_sbom.py \
+            --out dist/sbom.cdx.json \
+            --licenses-out dist/THIRD_PARTY_LICENSES.md
+      - name: Compute SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum *.tar.gz *.zip sbom.cdx.json THIRD_PARTY_LICENSES.md | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-bundle-with-checksums
+          path: dist/*

@@ -1,0 +1,20 @@
+registrator-rust
+Copyright (c) 2026 registrator-rust contributors
+
+This product is an independent native Rust port derived from
+gliderlabs/registrator (https://github.com/gliderlabs/registrator),
+licensed under the MIT License. It is not affiliated with or endorsed
+by Glider Labs.
+
+Original work:
+Copyright (c) 2015 Glider Labs
+Licensed under the MIT License
+Pinned upstream baseline: commit 6bfadbc6decd4c5655044e77cd807985ea5360de
+(VERSION file: v7.4.0; upstream Git tags: v7, v6, v5, v0.4.0)
+
+Unit test cases in `tests/unit_and_discovery.rs` reflect upstream test cases
+from `bridge/bridge_test.go`, `bridge/types_test.go`, and `bridge/util_test.go`.
+All other source code, protocol tests, synthetic fixtures, scripts, and
+documentation are clean-room Rust/Python/Markdown implementations matching the
+observed behavior of the pinned upstream baseline, with documented security
+hardening in `docs/SECURITY.md` and `docs/COMPATIBILITY.md`.

@@ -1,0 +1,239 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  lint:
+    name: Format & Clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Check clippy (-D warnings)
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+  msrv:
+    name: MSRV Check (1.88.0)
+    runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: "1.88.0"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.88.0"
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: Check MSRV build
+        run: cargo check --locked --workspace --all-targets --all-features
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: Run unit, property, contract, lifecycle, and binary tests
+        run: cargo test --locked --workspace --all-features
+      - name: Run doc tests
+        run: cargo test --locked --workspace --doc
+      - name: Build release binary
+        run: cargo build --locked --release --bin registrator
+      - name: Release binary smoke check
+        shell: bash
+        run: |
+          if [ -f target/release/registrator.exe ]; then
+            OUT="$(./target/release/registrator.exe --version)"
+          else
+            OUT="$(./target/release/registrator --version)"
+          fi
+          echo "version=$OUT"
+          test "$OUT" = "v7.4.0"
+
+  security:
+    name: Security Audit & Licenses
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Cargo audit
+        uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cargo deny
+        uses: EmbarkStudios/cargo-deny-action@3fd3802e88374d3fe9159b834c7714ec57d6c979 # v2.0.15
+        with:
+          command: check
+
+  cross-linux-musl:
+    name: Static Linux musl (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            pkgs: musl-tools
+            linker: ""
+          - target: aarch64-unknown-linux-musl
+            pkgs: "gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user-static"
+            linker: aarch64-linux-gnu-gcc
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install cross/musl tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ matrix.pkgs }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: Build static binary & smoke check
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CC_aarch64_unknown_linux_musl: aarch64-linux-gnu-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.linker }}
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=${{ env.HOME }}/.cargo=/cargo --remap-path-prefix=${{ env.HOME }}/.rustup=/rustup"
+        run: |
+          cargo build --locked --release --target ${{ matrix.target }} --bin registrator
+          BIN="target/${{ matrix.target }}/release/registrator"
+          file "$BIN"
+          ldd "$BIN" 2>&1 || true
+          ls -lh "$BIN"
+          if [ "${{ matrix.target }}" = "x86_64-unknown-linux-musl" ]; then
+            test "$("$BIN" --version)" = "v7.4.0"
+          else
+            test "$(qemu-aarch64-static "$BIN" --version)" = "v7.4.0"
+          fi
+
+  differential-linux:
+    name: Differential vs Go v7.4.0 (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.21"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: Checkout and build pinned upstream Go baseline
+        run: |
+          git clone https://github.com/gliderlabs/registrator.git /tmp/upstream-registrator
+          git -C /tmp/upstream-registrator checkout 6bfadbc6decd4c5655044e77cd807985ea5360de
+          cd /tmp/upstream-registrator
+          go test -v ./...
+          CGO_ENABLED=0 go build -ldflags "-X main.Version=$(cat VERSION)" -o /tmp/registrator-go .
+          test "$(/tmp/registrator-go --version)" = "v7.4.0"
+      - name: Run differential binary test suite
+        env:
+          GO_REGISTRATOR_BIN: /tmp/registrator-go
+        run: cargo test --locked --test differential -- --nocapture
+
+  e2e-linux:
+    name: E2E Linux (Consul, Consul KV, ZooKeeper)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: Start isolated Consul & ZooKeeper
+        run: |
+          docker compose -f compose.test.yml up -d consul zookeeper
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:18500/v1/status/leader | grep -q ':' && break
+            sleep 1
+          done
+          python3 -c "
+          import socket, time
+          for _ in range(40):
+              try:
+                  with socket.create_connection(('127.0.0.1', 12181), timeout=2) as s:
+                      s.sendall(b'ruok')
+                      if s.recv(4) == b'imok':
+                          print('zookeeper ready')
+                          break
+              except OSError:
+                  pass
+              time.sleep(1)
+          else:
+              raise SystemExit('zookeeper did not become ready')
+          "
+      - name: Run E2E tests (Consul, Consul KV, ZooKeeper)
+        env:
+          REGISTRATOR_E2E: "1"
+        run: |
+          cargo test --locked --test e2e_docker e2e_consul_and_consul_kv -- --ignored --nocapture
+          cargo test --locked --test e2e_docker e2e_zookeeper_ephemeral_and_cleanup -- --ignored --nocapture
+      - name: Teardown isolated test stack
+        if: always()
+        run: docker compose -f compose.test.yml down -v
+
+  e2e-legacy-etcd-skydns2:
+    name: E2E Legacy (etcd v2 & SkyDNS 2)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: "1.99.0"
+      - uses: Swatinem/rust-cache@9d47c6ad4b02e050fd481d890b2ea34778fd09d6 # v2.7.8
+      - name: Start isolated legacy etcd v2
+        run: |
+          docker compose -f compose.test.yml up -d etcd-v2
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:12379/version && break
+            sleep 1
+          done
+      - name: Run legacy etcd v2 & SkyDNS 2 E2E tests
+        env:
+          REGISTRATOR_E2E: "1"
+        run: cargo test --locked --test e2e_docker e2e_etcd_v2_and_skydns2 -- --ignored --nocapture
+      - name: Teardown
+        if: always()
+        run: docker compose -f compose.test.yml down -v
+
+  docker-build:
+    name: Container Image Smoke (no push)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build and verify non-root OCI image (linux/amd64)
+        run: |
+          docker build -t registrator-rust:ci .
+          OUT="$(docker run --rm registrator-rust:ci --version)"
+          echo "container version=$OUT"
+          test "$OUT" = "v7.4.0"
+          docker image inspect registrator-rust:ci --format='Image size: {{.Size}} bytes, User: {{.Config.User}}'

@@ -1,0 +1,38 @@
+{
+  "Id": "66666666",
+  "Name": "/ipv6-svc",
+  "State": { "Running": true, "ExitCode": 0 },
+  "Config": {
+    "Hostname": "v6-box",
+    "Image": "example/api:v3",
+    "Env": [
+      "SERVICE_IGNORE=",
+      "SERVICE_CHECK_GRPC=true",
+      "SERVICE_CHECK_GRPC_USE_TLS=true",
+      "SERVICE_CHECK_TLS_SKIP_VERIFY=true",
+      "SERVICE_CHECK_TIMEOUT=3s"
+    ],
+    "Labels": {},
+    "ExposedPorts": {
+      "8443/tcp": {}
+    }
+  },
+  "HostConfig": {
+    "NetworkMode": "bridge"
+  },
+  "NetworkSettings": {
+    "IPAddress": "",
+    "Ports": {
+      "8443/tcp": [
+        { "HostIp": "2001:db8::10", "HostPort": "48443" },
+        { "HostIp": "192.0.2.99", "HostPort": "48444" }
+      ]
+    },
+    "Networks": {
+      "dual": {
+        "IPAddress": "",
+        "GlobalIPv6Address": "2001:db8::20"
+      }
+    }
+  }
+}

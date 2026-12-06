@@ -1,0 +1,28 @@
+{
+  "Id": "4444444444444444444444444444444444444444444444444444444444444444",
+  "Name": "/metrics-agent",
+  "State": { "Running": true, "ExitCode": 0 },
+  "Config": {
+    "Hostname": "node-alpha",
+    "Image": "prom/node-exporter:v1.7.0",
+    "Env": [
+      "SERVICE_CHECK_HTTP=/metrics",
+      "SERVICE_CHECK_HTTP_METHOD=GET",
+      "SERVICE_CHECK_INTERVAL=15s",
+      "SERVICE_CHECK_TIMEOUT=2s",
+      "SERVICE_CHECK_INITIAL_STATUS=passing",
+      "SERVICE_CHECK_DEREGISTER_AFTER=10m"
+    ],
+    "Labels": {},
+    "ExposedPorts": {
+      "9100/tcp": {}
+    }
+  },
+  "HostConfig": {
+    "NetworkMode": "host"
+  },
+  "NetworkSettings": {
+    "IPAddress": "",
+    "Ports": {}
+  }
+}
