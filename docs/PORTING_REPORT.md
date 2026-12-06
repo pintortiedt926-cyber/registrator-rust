@@ -46,11 +46,13 @@ Comparing the real compiled Go binary (`6bfadbc`) directly against the compiled 
 | `GO_REGISTRATOR_BIN=... cargo test --test differential --locked` (Linux) | **PASS** | `10/10` CLI exit/stdout cases + `7/7` exact wire calls each for `consul://`, `consulkv://`, `etcd://`, `skydns2://` |
 | `cargo audit --deny warnings` | **PASS** | `0 vulnerabilities, 0 warnings` (236 crates scanned) |
 | Local-path & Go-runtime binary scan (`registrator.exe`, Linux `gnu`/`musl`/`arm64`) | **PASS** | `0` hits for local paths, usernames, `runtime.goexit`, `go.buildid` |
-| `cargo deny check` | **NOT RUN** | `cargo-deny` binary not installed locally (`deny.toml` provided; enforced in CI) |
-| `REGISTRATOR_E2E=1 cargo test --test e2e_docker --locked -- --ignored` | **NOT RUN** | Local Docker Desktop daemon remained in `starting` state (`com.docker.service` stopped/manual); `compose.test.yml` + CI jobs configured |
-| `docker buildx build --platform linux/amd64,linux/arm64` | **NOT RUN** | Same local Docker daemon unavailability (`Dockerfile` + CI job configured) |
-| `aarch64-unknown-linux-musl` runtime execution | **NOT RUN** | Cross-compiled & verified static ARM64 ELF; no `qemu-aarch64` or ARM64 host locally |
-| macOS build & smoke test | **NOT RUN** | No macOS host locally; configured in `.github/workflows/ci.yml` matrix |
+| `cargo deny check` | **PASS (CI)** | Passed on `ubuntu-24.04` (run `47645193700`; not installed locally) |
+| MSRV `1.88.0` `cargo check --locked --workspace --all-targets --all-features` | **PASS (CI)** | Passed on `ubuntu-24.04` (run `47645193700`) |
+| `REGISTRATOR_E2E=1 cargo test --test e2e_docker --locked -- --ignored` | **PASS (CI)** | `3/3` passed (`consul:1.19`, `etcd:v3.3.25`, `zookeeper:3.9`); not run locally (Docker Desktop stopped) |
+| `docker build` + `--version` non-root smoke (`linux/amd64`, `push: false`) | **PASS (CI)** | `15,788,391` B (`15.06 MiB`), `User: registrator:registrator`, `v7.4.0` |
+| `aarch64-unknown-linux-musl` runtime smoke (`qemu-aarch64-static`) | **PASS (CI)** | Static ARM64 ELF stripped, `--version` -> `v7.4.0` |
+| `macos-15` (`aarch64-apple-darwin`) full suite + release smoke | **PASS (CI)** | `49 passed, 0 failed, 3 ignored`, `v7.4.0` |
+| `windows-2022` (`x86_64-pc-windows-msvc`) full suite + release smoke | **PASS (CI)** | `48 passed, 0 failed, 3 ignored`, `v7.4.0` |
 | `cargo-fuzz` long-running corpus fuzzing | **NOT RUN** | Targets created under `fuzz/`; bounded `proptest` suites executed & passed (`7/7`) |
 
 ## 5. Parity Matrix by Backend & Platform
@@ -59,11 +61,11 @@ Comparing the real compiled Go binary (`6bfadbc`) directly against the compiled 
 
 | Backend | Schemes | Unit / Contract | Go vs Rust Diff | Live Daemon E2E |
 | --- | --- | --- | --- | --- |
-| Consul | `consul://`, `consul-tls://`, `consul-unix://` | PASS (incl. mTLS, ACL 403, Unix socket on Linux, all 7 checks) | PASS (`consul://`, 7/7) | NOT RUN locally (CI/compose ready) |
-| Consul KV | `consulkv://`, `consulkv-unix://` | PASS (incl. IPv6, Unix socket on Linux, malformed URI fail-fast) | PASS (`consulkv://`, 7/7) | NOT RUN locally |
-| etcd (legacy) | `etcd://` | PASS (v0.4 `/v2/machines` + v2 `/v2/members` + TTL + refresh) | PASS (`etcd://` v2, 7/7) | NOT RUN locally |
-| SkyDNS 2 | `skydns2://` | PASS (domain reversal, default `4001`, safe JSON, TTL) | PASS (`skydns2://`, 7/7) | NOT RUN locally |
-| ZooKeeper | `zookeeper://` | PASS (mock Jute TCP: `SetAuth`, ACL modes, `<ip>:<publicPort>`, `ZnodeBody`, owner guard, empty parent delete, close) | Mock-only | NOT RUN locally |
+| Consul | `consul://`, `consul-tls://`, `consul-unix://` | PASS (incl. mTLS, ACL 403, Unix socket on Linux/macOS, all 7 checks) | PASS (`consul://`, 7/7) | PASS (CI: `hashicorp/consul:1.19`) |
+| Consul KV | `consulkv://`, `consulkv-unix://` | PASS (incl. IPv6, Unix socket on Linux/macOS, malformed URI fail-fast) | PASS (`consulkv://`, 7/7) | PASS (CI: `hashicorp/consul:1.19`) |
+| etcd (legacy) | `etcd://` | PASS (v0.4 `/v2/machines` + v2 `/v2/members` + TTL + refresh) | PASS (`etcd://` v2, 7/7) | PASS (CI: `etcd:v3.3.25` v2) |
+| SkyDNS 2 | `skydns2://` | PASS (domain reversal, default `4001`, safe JSON, TTL) | PASS (`skydns2://`, 7/7) | PASS (CI: `etcd:v3.3.25` v2) |
+| ZooKeeper | `zookeeper://` | PASS (mock Jute TCP: `SetAuth`, ACL modes, `<ip>:<publicPort>`, `ZnodeBody`, owner guard, empty parent delete, close) | Mock-only | PASS (CI: `zookeeper:3.9`) |
 
 ### Platforms
 
@@ -71,9 +73,11 @@ Comparing the real compiled Go binary (`6bfadbc`) directly against the compiled 
 | --- | --- | --- | ---: | --- |
 | `x86_64-unknown-linux-gnu` | PASS | Dynamically linked glibc PIE, stripped | `7,446,608` B (7.10 MiB) | PASS (`--version` -> `v7.4.0`, full suite) |
 | `x86_64-unknown-linux-musl` | PASS | Static-pie musl, stripped | `7,557,040` B (7.21 MiB) | PASS (`--version` -> `v7.4.0`, E2E bench) |
-| `aarch64-unknown-linux-musl` | PASS (cross) | Static ARM64 ELF, stripped | `6,176,128` B (5.89 MiB) | NOT RUN (cross-build only) |
-| `x86_64-pc-windows-gnu` | PASS | Native PE64 executable, stripped | `6,949,376` B (6.63 MiB) | PASS (`--version` -> `v7.4.0`, full suite) |
-| `macos` (`amd64`/`arm64`) | NOT RUN locally | — | — | Configured in CI matrix |
+| `aarch64-unknown-linux-musl` | PASS (local & CI) | Static ARM64 ELF, stripped | `6,176,128` B (5.89 MiB) | PASS (CI: `qemu-aarch64-static --version` -> `v7.4.0`) |
+| `x86_64-pc-windows-gnu` | PASS (local) | Native PE64 executable, stripped | `6,949,376` B (6.63 MiB) | PASS (`--version` -> `v7.4.0`, `48/48` tests) |
+| `x86_64-pc-windows-msvc` | PASS (CI) | Native PE64 executable, stripped | Release workflow | PASS (CI: `windows-2022`, `48/48` tests, `--version`) |
+| `aarch64-apple-darwin` | PASS (CI) | Native macOS Mach-O, stripped | Release workflow | PASS (CI: `macos-15`, `49/49` tests, `--version`) |
+| `x86_64-apple-darwin` | Cross-build (Release) | Native macOS Mach-O, stripped | Release workflow | NOT RUN on Intel macOS hardware |
 
 ## 6. Comparative Performance Benchmarks
 
@@ -120,16 +124,15 @@ Detailed in [docs/SECURITY.md](SECURITY.md) and [docs/COMPATIBILITY.md](COMPATIB
 - Ownership-safe `-cleanup` skips unowned pre-existing records without `-cleanup-legacy-allow` / `-cleanup-allowlist` and skips cleanup completely on partial inspect/list/backend errors.
 - Raw URI traversal checks before URL normalization, control-character/CRLF rejection, `serde_json` serialization for SkyDNS 2, and secret redaction.
 
-## 8. Known Limitations & Completion Blockers
+## 8. Remaining Known Limitations
 
-Because the following host-dependent checks could **not** be executed in this local environment, this port is **not** marked as having completed live-daemon E2E sign-off until executed in CI or on a host with a running Docker Engine:
+All `12/12` GitHub Actions CI jobs (`47645193700`) — including `MSRV 1.88.0`, `cargo deny check`, `macos-15`, `windows-2022`, `qemu-aarch64-static`, Go differential testing, live `consul:1.19` / `etcd:v3.3.25` / `zookeeper:3.9` E2E, and non-root `linux/amd64` OCI image smoke — passed. The remaining unexecuted items are:
 
-1. **Live Docker + backend container E2E (`tests/e2e_docker.rs` + `compose.test.yml`)** and **SkyDNS 2 DNS lookup**: requires an active Docker daemon; local Docker Desktop stayed in `starting` state (`com.docker.service` is stopped/manual).
-2. **Multi-arch OCI image build (`Dockerfile`)**: requires `docker buildx` daemon.
-3. **`cargo deny check`**: requires `cargo-deny` binary (configuration is committed in `deny.toml` and executed in `.github/workflows/ci.yml`).
-4. **Live ZooKeeper Go vs Rust differential test**: ZooKeeper wire contract was verified against a protocol-level Jute TCP mock server, not side-by-side against a real Apache ZooKeeper server + Go binary.
-5. **ARM64 Linux runtime execution & macOS build/smoke test**: `aarch64-unknown-linux-musl` was cross-built and verified static ELF without execution; macOS targets rely on the CI matrix.
-6. **Legacy `etcd` v0.4/v2** only (matches upstream; etcd v3 gRPC is out of scope).
+1. **Live ZooKeeper Go vs Rust differential test:** ZooKeeper wire framing was verified against a protocol-level Jute TCP mock server and against a real `zookeeper:3.9` container (`e2e_zookeeper_ephemeral_and_cleanup`), not side-by-side against the compiled Go binary + live ZooKeeper.
+2. **SkyDNS 2 live DNS resolver (`dig`) lookup:** Verified HTTP `/v2/keys/skydns/...` payloads against live `etcd:v3.3.25` and Go differential suite; optional `skynetservices/skydns` DNS query profile in `compose.test.yml` was not executed.
+3. **`x86_64-apple-darwin` hardware execution:** Cross-compiled on `macos-15` in the release workflow; not executed on Intel macOS hardware.
+4. **Long-running `cargo-fuzz` corpus runs:** Four libFuzzer harnesses exist under `fuzz/`; bounded deterministic `proptest` suites (`7/7`) run in CI.
+5. **Legacy `etcd` v0.4/v2** only (matches upstream; etcd v3 gRPC is out of scope).
 
 ## 9. Release Artifacts & Packaging
 

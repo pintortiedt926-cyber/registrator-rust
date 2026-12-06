@@ -38,16 +38,17 @@ Measured back-to-back on Linux `x86_64` (24 logical CPUs) using [`scripts/run_di
 
 | Target Triple | Archive | Linkage / Runtime | Verification Status |
 | :--- | :---: | :--- | :--- |
-| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, dynamic PIE (`7.10 MiB`) | **Verified locally** (`49` Rust tests + Go diff suite); configured in CI (`ubuntu-24.04`) |
-| `x86_64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`static-pie linked`, `7.21 MiB`) | **Verified locally** (`--version` + Go vs Rust E2E benchmarks); configured in CI |
-| `aarch64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`statically linked`, `5.89 MiB`) | Cross-compiled locally (static ARM64 ELF); `qemu-aarch64-static` smoke configured in CI |
+| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, dynamic PIE (`7.10 MiB`) | **Verified locally & in CI** (`ubuntu-24.04`: `49` Rust + Go diff + live E2E) |
+| `x86_64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`static-pie linked`, `7.21 MiB`) | **Verified locally & in CI** (`--version` + Go vs Rust E2E benchmarks) |
+| `aarch64-unknown-linux-musl` | `.tar.gz` | Static `musl` (`statically linked`, `5.89 MiB`) | **Verified in CI via `qemu-aarch64-static`** (`--version` -> `v7.4.0`) & cross-built locally |
 | `x86_64-pc-windows-gnu` | `.zip` | Native Windows PE64 (`6.63 MiB`) | **Verified locally** (`48` Rust tests + `--version` smoke) |
-| `x86_64-pc-windows-msvc` | `.zip` | Windows OS / MSVC CRT | Configured in CI (`windows-2022`) & Release workflow |
-| `aarch64-apple-darwin` | `.tar.gz` | Native macOS system libs | Configured in CI (`macos-15`) & Release workflow |
+| `x86_64-pc-windows-msvc` | `.zip` | Windows OS / MSVC CRT | **Verified in CI** (`windows-2022`: `48` Rust tests + release smoke check) |
+| `aarch64-apple-darwin` | `.tar.gz` | Native macOS system libs | **Verified in CI** (`macos-15`: `49` Rust tests incl. Unix sockets + release smoke) |
 | `x86_64-apple-darwin` | `.tar.gz` | Native macOS system libs | Cross-compiled in Release workflow *(not run on Intel macOS hardware)* |
 
-- **MSRV:** Rust `1.88.0` (Edition `2024`; pinned toolchain in [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`).
-- **OCI container image:** multi-stage Alpine build (`USER registrator:registrator`, `ENTRYPOINT ["/bin/registrator"]`) in [Dockerfile](Dockerfile).
+- **MSRV:** Rust `1.88.0` (Edition `2024`, **verified in CI** with `cargo check --locked --workspace --all-targets --all-features`). Pinned toolchain in [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`.
+- **Live E2E & OCI container image (verified in CI):** real `hashicorp/consul:1.19` (`consul://` + `consulkv://`), `quay.io/coreos/etcd:v3.3.25` (`etcd://` v2 + `skydns2://`), and `zookeeper:3.9` (`zookeeper://`); non-root Alpine `3.21` OCI image (`15,788,391` bytes / `15.06 MiB`, `USER registrator:registrator`, `ENTRYPOINT ["/bin/registrator"]`) in [Dockerfile](Dockerfile).
+- **Security & license gates (verified in CI):** `cargo audit` (`0 vulnerabilities`, `0 warnings`, `236` lockfile deps) and `cargo deny check` passing.
 
 ---
 

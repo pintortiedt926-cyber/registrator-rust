@@ -2,22 +2,24 @@
 
 ## 1. Local & CI Verification Matrix
 
-| Check / Command | Scope | Local Status | Notes |
+| Check / Command | Scope | Status | Notes |
 | :--- | :--- | :---: | :--- |
-| Upstream `go test -v ./...` (`6bfadbc`) | Upstream Go baseline | **PASS** (`3/3`) | `bridge`: `TestNewError`, `TestNewValid`, `TestEscapedComma` |
-| `cargo fmt --all -- --check` | Rust formatting | **PASS** | Exit `0` |
-| `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` | Static lints incl. `unwrap_used`/`expect_used`/`panic` | **PASS** | Exit `0`, `0` warnings |
-| `cargo test --locked --workspace --all-features` (Windows `x86_64-pc-windows-gnu`) | Unit, property, contract, lifecycle, binary | **PASS** | `48 passed, 0 failed, 3 ignored` |
-| `cargo test --locked --workspace --all-features` (Linux `x86_64-unknown-linux-gnu`) | Above + Unix domain socket contracts | **PASS** | `49 passed, 0 failed, 3 ignored` |
-| `GO_REGISTRATOR_BIN=... cargo test --locked --test differential` (Linux) | Side-by-side Go vs Rust binary oracle | **PASS** | `10/10` CLI + `28/28` exact wire calls (`7/7` per backend) |
-| `cargo audit --deny warnings` | RustSec advisory scan | **PASS** | `0 vulnerabilities, 0 warnings` (`236` crates) |
-| Binary hygiene scan (Linux `gnu`/`musl`/`arm64`, Windows `gnu`) | Local paths, usernames, Go runtime markers | **PASS** | `0` hits (`runtime.goexit`, `go.buildid`, local paths) |
-| `cargo deny check` | License & source allowlist (`deny.toml`) | **CI only** | `cargo-deny` not installed locally |
-| MSRV `1.88.0` `cargo check --locked` | Edition `2024` minimum compiler | **CI only** | Verified by `msrv` job in `.github/workflows/ci.yml` |
-| Live Docker E2E (`tests/e2e_docker.rs` + `compose.test.yml`) | Real Consul, Consul KV, etcd v2, SkyDNS 2, ZooKeeper | **CI only** | Local Docker Desktop remained stuck in `starting` state |
-| OCI image build & `--version` smoke (`Dockerfile`) | Non-root container image | **CI only** | Verified by `docker-build` job in CI (`push: false`) |
-| `aarch64-unknown-linux-musl` runtime smoke | `qemu-aarch64-static --version` | **CI only** | Cross-built locally (static ARM64 ELF); no local QEMU |
-| `macos-15` & `windows-2022` (MSVC) suites | Full test suite + release smoke | **CI only** | Verified by `test` matrix in CI |
+| Upstream `go test -v ./...` (`6bfadbc`) | Upstream Go baseline | **PASS** (local & CI) | `3/3` (`bridge`: `TestNewError`, `TestNewValid`, `TestEscapedComma`) |
+| `cargo fmt --all -- --check` | Rust formatting | **PASS** (local & CI) | Exit `0` |
+| `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` | Static lints incl. `unwrap_used`/`expect_used`/`panic` | **PASS** (local & CI) | Exit `0`, `0` warnings |
+| `cargo test --locked --workspace --all-features` (Windows `gnu` local) | Unit, property, contract, lifecycle, binary | **PASS** (local) | `48 passed, 0 failed, 3 ignored` |
+| `cargo test --locked --workspace --all-features` (Windows `msvc`, `windows-2022`) | Full suite + doc tests + release smoke | **PASS** (CI) | `48 passed, 0 failed, 3 ignored`, `version=v7.4.0` |
+| `cargo test --locked --workspace --all-features` (Linux `gnu`, `ubuntu-24.04`) | Above + Unix domain socket contracts | **PASS** (local & CI) | `49 passed, 0 failed, 3 ignored`, `version=v7.4.0` |
+| `cargo test --locked --workspace --all-features` (macOS `arm64`, `macos-15`) | Above + Unix domain socket contracts | **PASS** (CI) | `49 passed, 0 failed, 3 ignored`, `version=v7.4.0` |
+| `GO_REGISTRATOR_BIN=... cargo test --locked --test differential` (Linux) | Side-by-side Go vs Rust binary oracle | **PASS** (local & CI) | `10/10` CLI + `28/28` exact wire calls (`7/7` per backend) |
+| `cargo audit --deny warnings` | RustSec advisory scan | **PASS** (local & CI) | `0 vulnerabilities, 0 warnings` (`236` lockfile deps) |
+| `cargo deny check` | License, ban & source policy (`deny.toml`) | **PASS** (CI) | All checks passed on `ubuntu-24.04` |
+| MSRV `1.88.0` `cargo check --locked` | Edition `2024` minimum compiler | **PASS** (CI) | Verified on `ubuntu-24.04` |
+| Live E2E (`consul:1.19` + `zookeeper:3.9`) | `e2e_consul_and_consul_kv` & `e2e_zookeeper_ephemeral_and_cleanup` | **PASS** (CI) | `0.01s` & `0.15s` (not run locally: no active Docker daemon) |
+| Live E2E (`etcd:v3.3.25` v2 API) | `e2e_etcd_v2_and_skydns2` | **PASS** (CI) | `0.14s` (not run locally: no active Docker daemon) |
+| OCI image build & `--version` smoke (`linux/amd64`) | Non-root Alpine `3.21` container (`Dockerfile`) | **PASS** (CI) | `15,788,391` B (`15.06 MiB`), `User: registrator:registrator`, `push: false` |
+| `aarch64-unknown-linux-musl` static build + smoke | `qemu-aarch64-static --version` | **PASS** (CI) | Static ARM64 ELF stripped, output `v7.4.0` |
+| Binary hygiene scan (Linux `gnu`/`musl`/`arm64`, Windows `gnu`) | Local paths, usernames, Go runtime markers | **PASS** (local) | `0` hits (`runtime.goexit`, `go.buildid`, local paths) |
 
 ---
 

@@ -38,16 +38,17 @@
 
 | Цель (Target Triple) | Архив | Связывание / Runtime | Статус проверки |
 | :--- | :---: | :--- | :--- |
-| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, динамический PIE (`7.10 MiB`) | **Проверено локально** (`49` Rust-тестов + Go diff-набор); настроено в CI (`ubuntu-24.04`) |
-| `x86_64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`static-pie linked`, `7.21 MiB`) | **Проверено локально** (`--version` + E2E-бенчмарки Go vs Rust); настроено в CI |
-| `aarch64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`statically linked`, `5.89 MiB`) | Кросс-собрано локально (статический ARM64 ELF); smoke через `qemu-aarch64-static` в CI |
+| `x86_64-unknown-linux-gnu` | `.tar.gz` | `libc.so.6`, динамический PIE (`7.10 MiB`) | **Проверено локально и в CI** (`ubuntu-24.04`: `49` Rust + Go diff + живые E2E) |
+| `x86_64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`static-pie linked`, `7.21 MiB`) | **Проверено локально и в CI** (`--version` + E2E-бенчмарки Go vs Rust) |
+| `aarch64-unknown-linux-musl` | `.tar.gz` | Статический `musl` (`statically linked`, `5.89 MiB`) | **Проверено в CI через `qemu-aarch64-static`** (`--version` -> `v7.4.0`) и кросс-собрано локально |
 | `x86_64-pc-windows-gnu` | `.zip` | Нативный Windows PE64 (`6.63 MiB`) | **Проверено локально** (`48` Rust-тестов + `--version` smoke) |
-| `x86_64-pc-windows-msvc` | `.zip` | Windows OS / MSVC CRT | Настроено в CI (`windows-2022`) и Release workflow |
-| `aarch64-apple-darwin` | `.tar.gz` | Системные библиотеки macOS | Настроено в CI (`macos-15`) и Release workflow |
+| `x86_64-pc-windows-msvc` | `.zip` | Windows OS / MSVC CRT | **Проверено в CI** (`windows-2022`: `48` Rust-тестов + release smoke) |
+| `aarch64-apple-darwin` | `.tar.gz` | Системные библиотеки macOS | **Проверено в CI** (`macos-15`: `49` Rust-тестов, вкл. Unix-сокеты + release smoke) |
 | `x86_64-apple-darwin` | `.tar.gz` | Системные библиотеки macOS | Кросс-компилируется в Release workflow *(без запуска на Intel macOS)* |
 
-- **MSRV:** Rust `1.88.0` (Edition `2024`; закреплённый toolchain в [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`).
-- **Контейнерный OCI-образ:** многоступенчатая сборка Alpine (`USER registrator:registrator`, `ENTRYPOINT ["/bin/registrator"]`) в [Dockerfile](Dockerfile).
+- **MSRV:** Rust `1.88.0` (Edition `2024`, **проверено в CI** через `cargo check --locked --workspace --all-targets --all-features`). Закреплённый toolchain в [rust-toolchain.toml](rust-toolchain.toml): `1.99.0`.
+- **Живые E2E и OCI-образ (проверено в CI):** реальные `hashicorp/consul:1.19` (`consul://` + `consulkv://`), `quay.io/coreos/etcd:v3.3.25` (`etcd://` v2 + `skydns2://`) и `zookeeper:3.9` (`zookeeper://`); non-root Alpine `3.21` OCI-образ (`15 788 391` Б / `15.06 MiB`, `USER registrator:registrator`, `ENTRYPOINT ["/bin/registrator"]`) в [Dockerfile](Dockerfile).
+- **Аудит безопасности и лицензий (проверено в CI):** `cargo audit` (`0` уязвимостей, `0` предупреждений, `236` крейтов) и `cargo deny check` пройдены успешно.
 
 ---
 
